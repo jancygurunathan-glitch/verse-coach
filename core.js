@@ -83,12 +83,35 @@ function align(script,words){
     const paired=match||(j>0&&cost[i][j]===cost[i-1][j-1]+1);
     if(!paired&&j&&cost[i][j]===cost[i][j-1]+1){j--;continue}
     const m=expected[--i];
+    const end=j;
     const heard=paired?words[--j]:null;
+    // A single name often decodes as several words. Include insertions
+    // immediately before a substitution, without consuming an exact match.
+    if(heard&&!match){
+      while(j && end-j<5 && cost[i][j]===cost[i][j-1]+1 && a[i-1]!==b[j-1])j--;
+    }
     if(!match||heard.conf<.78){
       flags.unshift({text:m[0],offset:m.index,kind:!heard?'Possible skip':match?'Unclear':'Check pronunciation',
-        heard:heard?.word, time:Math.max(0,(heard?.start??words[j-1]?.end??0)-.6)});
+        heard:heard?words.slice(j,end).map(w=>w.word).join(' '):undefined,
+        time:Math.max(0,((heard?words[j].start:words[j-1]?.end)??0)-.6)});
     }
   }
   return flags;
 }
 if(typeof module!=='undefined')module.exports.align=align;
+
+// A correction only covers this written word and this recognizer output.
+// A deletion has no acoustic evidence, so it can never acquire a rule.
+function pronunciationKey(flag){
+  if(!flag.heard)return null;
+  const actual=tokens(flag.heard);
+  if(!actual.length)return null;
+  return JSON.stringify([tokens(flag.text).join(' '),actual.join(' ')]);
+}
+function personalReview(flags,known){
+  return flags.filter(flag=>{
+    const key=pronunciationKey(flag);
+    return key===null||!known.has(key);
+  });
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{pronunciationKey,personalReview});

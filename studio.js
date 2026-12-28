@@ -8,9 +8,22 @@ function message(s=''){$('status').textContent=s}
 function save(chapter){
   return new Promise((resolve,reject)=>{
     const tx=db.transaction('chapters','readwrite');
-    tx.objectStore('chapters').put(chapter);
-    tx.oncomplete=resolve;
-    tx.onabort=()=>reject(tx.error);
+    const store=tx.objectStore('chapters');
+    const request=store.get(chapter.name);
+    const nextVersion=(chapter.version||0)+1;
+    let conflict=false;
+    request.onsuccess=()=>{
+      const prior=request.result;
+      if((prior?.version||0)!==(chapter.version||0)||
+         (prior&&!chapters.some(c=>c.name===chapter.name&&c.lines.length))){
+        conflict=true;
+        tx.abort();
+        return;
+      }
+      store.put({...chapter,version:nextVersion});
+    };
+    tx.oncomplete=()=>{chapter.version=nextVersion;resolve()};
+    tx.onabort=()=>reject(conflict?Error('This chapter changed in another tab. Copy your edits before reopening the app.'):tx.error);
   });
 }
 function lock(on){
@@ -29,18 +42,20 @@ function render(){
   $('progress').value=kept;
   $('list').replaceChildren(...Array.from({length:count},(_,i)=>{
     const button=document.createElement('button');
-    button.textContent=(takes[i]?'✓ ':'')+(i+1);
+    button.textContent=(takes[i]?'✓ ':'')+(current.numbers?.[i]??i+1);
     button.className=takes[i]?'done':'';
     button.disabled=!lines.length||!!draft;
     button.setAttribute('aria-current',String(index===i && !!lines.length));
     button.onclick=()=>{index=i;message();render()};
     return button;
   }));
+  const partial=expected&&lines.length&&count<expected;
+  $('export').textContent=partial?'↓  Export passage WAV':'↓  Export chapter WAV';
   $('export').disabled=kept!==count||!!draft;
   for(const id of ['chapter','add','edit'])$(id).disabled=!!draft;
   $('edit').hidden=!lines.length;
-  $('label').textContent=lines.length?'VERSE '+(index+1)+' OF '+count:'CHAPTER SETUP';
-  $('instruction').textContent='Paste all '+expected+' verses of '+name+' from your NKJV copy, one verse per line. Your text stays on this Mac.';
+  $('label').textContent=lines.length?'VERSE '+(current.numbers?.[index]??index+1)+' · '+count+' IMPORTED':'CHAPTER SETUP';
+  $('instruction').textContent='Paste a few verses or all '+expected+' from your copy of '+name+'. Check the preview before saving. Your text stays on this Mac.';
   $('empty').hidden=!!lines.length;
   $('controls').hidden=!lines.length;
   $('script').textContent=lines[index]||'';
@@ -78,12 +93,57 @@ $('target').onchange=()=>{
   if(!$('target').value||!$('target').checkValidity())$('target').value=130;
   coach();
 };
+const storageKey='verse-coach.pronunciations.v1';
+let known=new Map();
+let storageReady=true;
+try{
+  known=new Map(JSON.parse(localStorage.getItem(storageKey)||'[]'));
+}catch{storageReady=false}
+function dictionary(){
+  $('manage').textContent='My pronunciations · '+known.size;
+  const list=$('entries');
+  list.textContent=storageReady?(known.size?'':'No saved pronunciations yet.'):'Local preferences unavailable.';
+  for(const [key,entry] of known){
+    const row=document.createElement('div');
+    row.className='entry';
+    const label=document.createElement('span');
+    label.textContent=entry.text+(entry.kind==='Unclear'?' · low confidence':' · heard “'+entry.heard+'”');
+    const forget=document.createElement('button');
+    forget.textContent='Forget';
+    forget.setAttribute('aria-label','Forget '+entry.text+' heard as '+entry.heard);
+    forget.onclick=()=>changeRule(key,null);
+    row.append(label,forget);
+    list.append(row);
+  }
+}
+function changeRule(key,entry){
+  if(!key||busy)return;
+  const next=new Map(known);
+  if(entry)next.set(key,entry);else next.delete(key);
+  try{
+    if(!storageReady)throw Error();
+    localStorage.setItem(storageKey,JSON.stringify([...next]));
+  }catch{
+    if($('dictionary').open)$('dictionary').close();
+    message('Could not update pronunciations. Check browser storage.');
+    return;
+  }
+  known=next;
+  dictionary();
+  const take=draft||current.takes[index];
+  if(take)reviewWords(take);
+}
+$('manage').onclick=()=>$('dictionary').showModal();
+$('done').onclick=()=>$('dictionary').close();
+dictionary();
 const analyses=new WeakMap();
 let revision=0;
 async function reviewWords(take){
   const ticket=++revision;
   const script=current.lines[index];
   const summary=$('comparison');
+  $('learned').textContent='';
+  $('flags').replaceChildren();
   summary.textContent='Checking words on this Mac…';
   try{
     if(!analyses.has(take))analyses.set(take,transcribe(take,rate));
@@ -93,10 +153,13 @@ async function reviewWords(take){
       summary.textContent='No English words recognized. Replay and check your microphone.';
       return;
     }
-    const flags=align(script,words);
+    const raw=align(script,words);
+    const flags=personalReview(raw,known);
+    const accepted=raw.length-flags.length;
+    if(accepted)$('learned').textContent=accepted+' matched your saved pronunciations. Manage them under My pronunciations.';
     $('transcript').textContent=words.map(w=>w.word).join(' ');
     document.querySelector('details').hidden=false;
-    summary.textContent=flags.length?'Tap a word to replay it in context. The model can mishear names and accents.':'All verse words matched in order. Listen once more to confirm.';
+    summary.textContent=flags.length?'Tap a word to replay it in context. The model can mishear names and accents.':accepted?'No other words to check.':'All verse words matched in order. Listen once more to confirm.';
     let start=0;
     $('script').replaceChildren();
     for(const flag of flags){
@@ -109,7 +172,20 @@ async function reviewWords(take){
       const different=flag.kind==='Check pronunciation';
       button.textContent='▶ '+flag.text+' · '+flag.kind+(different?' (heard “'+flag.heard+'”)':'');
       button.onclick=()=>{player.currentTime=flag.time;player.play().catch(()=>message('Use the audio controls to replay.'))};
-      $('flags').append(button);
+      const row=document.createElement('div');
+      row.className='entry';
+      row.append(button);
+      const key=pronunciationKey(flag);
+      if(key&&storageReady){
+        const accept=document.createElement('button');
+        accept.className='remember';
+        accept.textContent='I said it correctly';
+        accept.title='Remember this reading of '+flag.text+' across chapters in this browser';
+        accept.setAttribute('aria-label','I said it correctly: '+flag.text);
+        accept.onclick=()=>changeRule(key,{text:flag.text,heard:flag.heard,kind:flag.kind});
+        row.append(accept);
+      }
+      $('flags').append(row);
     }
     $('script').append(script.slice(start));
   }catch{
@@ -120,35 +196,96 @@ async function reviewWords(take){
 function clock(seconds){
   $('timer').textContent=[Math.floor(seconds/60),Math.floor(seconds%60)].map(n=>String(n).padStart(2,'0')).join(':');
 }
+let clipboardText=null;
+const pending=new Map();
+function options(){
+  const m=$('name').value.trim().match(/^Revelation (9|10)$/i);
+  return {chapter:m?Number(m[1]):undefined,limit:m?(m[1]==='9'?22:11):undefined,
+    mode:$('format').value,start:Number($('start').value)};
+}
+function preview(){
+  $('preview').replaceChildren();
+  $('error').textContent=$('note').textContent='';
+  $('startLabel').hidden=true;
+  const raw=$('text').value;
+  if(!raw.trim())return null;
+  try{
+    const opt=options();
+    const source=clipboardText&&opt.mode==='auto'&&raw===clipboardText.raw?clipboardText.clean:raw;
+    if(!opt.start&&opt.mode==='auto')opt.start=1;
+    if($('name').disabled)opt.existing=current.numbers;
+    const {rows,numbered}=parsePassage(source,opt);
+    $('startLabel').hidden=numbered;
+    $('note').textContent=rows.length+(rows.length===1?' verse':' verses')+
+      (numbered?' detected.':' from plain lines. Add numbers to split a paragraph.')+
+      (source!==raw?' Using copied formatting.':'')+
+      ($('name').disabled&&current.lines.length?' Other saved verses stay in place.':'');
+    for(const {n,line} of rows){
+      const item=document.createElement('div');
+      const badge=document.createElement('b');
+      badge.textContent=n;
+      const words=document.createElement('span');
+      words.textContent=line;
+      item.append(badge,words);
+      $('preview').append(item);
+    }
+    return rows;
+  }catch(e){
+    $('startLabel').hidden=false;
+    $('error').textContent=e.message;
+    return null;
+  }
+}
+$('text').onpaste=event=>{
+  const input=$('text');
+  const raw=event.clipboardData?.getData('text/plain').replace(/\r\n?/g,'\n');
+  if(!raw||input.selectionStart!==0||input.selectionEnd!==input.value.length)return;
+  const clean=gatewayText(event.clipboardData.getData('text/html'));
+  clipboardText=clean?{raw,clean}:null;
+};
+$('text').oninput=$('name').oninput=$('start').oninput=$('format').onchange=preview;
+function draftKey(){return $('name').disabled?current.name:null}
+function rememberEditor(){
+  pending.set(draftKey(),{name:$('name').value,text:$('text').value,mode:$('format').value,start:$('start').value,clipboardText});
+}
 function edit(fresh){
-  $('name').value=fresh?'':current.name;
   $('name').disabled=!fresh;
-  $('text').value=fresh?'':current.lines.join('\n');
-  $('note').textContent=!fresh&&current.expected?'Include all '+current.expected+' verses.':'Use a unique name for each chapter.';
-  $('error').textContent='';
+  const prior=pending.get(draftKey());
+  $('name').value=prior?.name??(fresh?'':current.name);
+  $('text').value=prior?.text??(fresh?'':chapterRows(current).map(r=>'['+r.n+'] '+r.line).join('\n'));
+  $('format').value=prior?.mode||'auto';
+  $('start').value=prior?.start||1;
+  clipboardText=prior?.clipboardText||null;
+  preview();
   $('editor').showModal();
+  $(fresh?'name':'text').focus();
+  $('editor').scrollTop=0;
 }
 $('paste').onclick=$('edit').onclick=()=>edit(false);
 $('add').onclick=()=>edit(true);
-$('cancel').onclick=()=>$('editor').close();
+$('editor').oncancel=event=>{if(busy)event.preventDefault();else rememberEditor()};
+$('cancel').onclick=()=>{rememberEditor();$('editor').close()};
 $('privacy').onclick=$('about').onclick=()=>$('info').showModal();
 $('close').onclick=()=>$('info').close();
 $('form').onsubmit=async event=>{
   event.preventDefault();
   if(busy)return;
+  const rows=preview();
+  if(!rows){
+    if(!$('error').textContent)$('error').textContent='Paste a passage before saving.';
+    return;
+  }
   try{
     const fresh=!$('name').disabled;
-    const name=$('name').value.trim(),lines=verses($('text').value);
+    const name=$('name').value.trim();
     if(!name||fresh&&chapters.some(c=>c.name===name))throw Error('Choose a unique chapter name.');
-    if(!fresh&&current.expected&&lines.length!==current.expected)throw Error('Expected '+current.expected+' verses. Found '+lines.length+'.');
-    if(!fresh&&current.takes.some((take,i)=>take&&lines[i]!==current.lines[i]))
-      throw Error('A kept verse changed. Restore its text or create a new chapter to protect your recordings.');
-    const next=fresh?{name,lines,takes:[]}:{...current,lines};
+    const next=combinePassage(fresh?{name,lines:[],takes:[]}:current,rows);
     lock(true);
     await save(next);
+    pending.delete(draftKey());
     if(fresh)chapters.push(next);
     else chapters[chapters.indexOf(current)]=next;
-    current=next;index=0;message();$('editor').close();
+    current=next;index=next.numbers.indexOf(rows[0].n);message();$('editor').close();
   }catch(e){$('error').textContent=e.message}
   finally{lock(false)}
 };
@@ -161,12 +298,14 @@ $('keep').onclick=async()=>{
   const takes=current.takes.slice();
   takes[index]=draft;
   try{
-    await save({...current,takes});
+    const updated={...current,takes};
+    await save(updated);
+    current.version=updated.version;
     current.takes=takes;draft=null;
     const next=current.lines.findIndex((_,i)=>i>index&&!takes[i]);
     index=next>=0?next:Math.max(0,current.lines.findIndex((_,i)=>!takes[i]));
-    message(takes.filter(Boolean).length===current.lines.length?'Chapter complete. Your WAV is ready to export.':'');
-  }catch{message('Could not save. Check available storage and try Keep again.')}
+    message(takes.filter(Boolean).length===current.lines.length?'All imported verses kept. Your WAV is ready to export.':'');
+  }catch(e){message(e.message||'Could not save. Check storage and try Keep again.')}
   finally{lock(false)}
 };
 $('record').onclick=async()=>{
@@ -212,7 +351,8 @@ $('record').onclick=async()=>{
 $('export').onclick=()=>{
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob([wav(current.takes,rate)],{type:'audio/wav'}));
-  link.download=current.name.replace(/[^\p{L}\p{N} _-]/gu,'_')+'.wav';
+  const suffix=current.expected&&current.lines.length<current.expected?' verses '+current.numbers.join('-'):'';
+  link.download=(current.name+suffix).replace(/[^\p{L}\p{N} _-]/gu,'_')+'.wav';
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
 };
 window.onbeforeunload=e=>{if(busy||draft){e.preventDefault();e.returnValue=true}};

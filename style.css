@@ -52,3 +52,23 @@ footer{text-align:center;margin:28px 0}
 #flags{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #flags button{color:#814424;border-color:#e8c7a5;font-size:14px;text-align:left;overflow-wrap:anywhere}
 mark{background:#ffdfac;color:inherit;border-radius:4px}
+#manage{width:100%;margin-top:12px;font-size:14px}
+.entry{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;overflow-wrap:anywhere}
+.entry span{flex:1;min-width:130px}
+#flags .remember{color:#15574e;background:#e4f1ea;border-color:#c6dfd3}
+#flags .remember:hover{background:#d3e7de}
+#learned:not(:empty){padding-top:10px;color:#17655b}
+#entries{margin:20px 0;max-height:38vh;overflow:auto}
+#entries .entry{border-top:1px solid #ddd;padding:10px 0}
+#editor{width:min(740px,96%);max-height:92vh;padding:22px 28px 0}
+#editor h2{margin:0 0 16px}
+#editor h3{margin:20px 0 4px}
+#editor #note{margin:0 0 10px}
+#start{width:82px}
+#preview{max-height:30vh;overflow:auto;overscroll-behavior:contain}
+#preview div{display:grid;grid-template-columns:40px 1fr;gap:8px;padding:10px;border-top:1px solid #dfe5db;font:19px/1.5 Georgia,serif;overflow-wrap:anywhere}
+#preview b{font:600 15px/1.8 system-ui;color:#986034}
+#editor .actions{position:sticky;bottom:0;padding:14px 0;background:#fffefa;border-top:1px solid #dedfd5}
+#editor #error{margin:8px 0;text-align:left}
+#editor #format{max-width:100%}
+#editor .row label{max-width:100%}

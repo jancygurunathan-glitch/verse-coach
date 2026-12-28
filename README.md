@@ -2,10 +2,13 @@
 
 Open index.html in Chrome on Mac. Keep the files together. No server, build step or network is needed for local practice. Allow microphone access when prompted. Use one tab at a time.
 
-1. Choose Revelation 9 or 10, or create a chapter. Paste your own permitted text with one verse per line. Remove headings, references and footnotes.
+1. Choose Revelation 9 or 10, or create a chapter. Paste a whole chapter or a numbered passage using ⌘V. Review the numbered preview, edit the source as needed and choose Save passage. Inline numbers, superscripts, wrapped verses and common Bible Gateway notes are handled automatically. If formatting is ambiguous, try plain text detection or one verse per line and specify the first verse. A single unnumbered paragraph is treated as one reading.
+   Edit text merges by verse number. Other verses stay in place. Wording of kept takes is protected. Cancel retains the working copy until the tab closes or reloads. A partial export contains just the imported verses.
 2. Set a target between 60 and 220 words per minute. Record one verse and stop for feedback. Keep a little silence at both ends.
 3. Replay, retry or keep. Retry replaces the draft. The last kept recording stays until you keep a replacement. Use the numbered buttons to revisit verses.
 4. Export after keeping every verse. The mono 24 kHz 16-bit WAV includes 0.55 seconds between takes plus any silence you recorded. Source audio uses the browser's MediaRecorder codec.
+
+After replay, choose “I said it correctly” for a recurring false flag. My pronunciations stores the written word and its recognized reading locally across chapters. Forget removes a match. Skips still get checked. An accepted reading may hide a real substitution.
 
 ## Limits and privacy
 
