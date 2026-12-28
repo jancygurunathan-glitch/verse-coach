@@ -53,13 +53,17 @@ function render(){
   player.pause();
   if(url)URL.revokeObjectURL(url);
   player.removeAttribute('src');
-  $('heard').value=$('comparison').textContent='';
+  revision++;
+  $('flags').replaceChildren();
+  $('transcript').textContent=$('comparison').textContent='';
+  document.querySelector('details').hidden=true;
   document.querySelector('details').open=false;
   clock(take?take.length/rate:0);
   if(take){
     url=URL.createObjectURL(new Blob([wav([take],rate)],{type:'audio/wav'}));
     player.src=url;
     coach();
+    reviewWords(take);
   }
 }
 function coach(){
@@ -74,11 +78,45 @@ $('target').onchange=()=>{
   if(!$('target').value||!$('target').checkValidity())$('target').value=130;
   coach();
 };
-$('heard').oninput=()=>{
-  const heard=$('heard').value.trim();
-  const gaps=missing(current.lines[index],heard);
-  $('comparison').textContent=!heard?'':gaps.length?'Check these words in order: '+gaps.join(' · '):'All verse words appear in order in your typing.';
-};
+const analyses=new WeakMap();
+let revision=0;
+async function reviewWords(take){
+  const ticket=++revision;
+  const script=current.lines[index];
+  const summary=$('comparison');
+  summary.textContent='Checking words on this Mac…';
+  try{
+    if(!analyses.has(take))analyses.set(take,transcribe(take,rate));
+    const words=await analyses.get(take);
+    if(ticket!==revision||busy)return;
+    if(!words.length){
+      summary.textContent='No English words recognized. Replay and check your microphone.';
+      return;
+    }
+    const flags=align(script,words);
+    $('transcript').textContent=words.map(w=>w.word).join(' ');
+    document.querySelector('details').hidden=false;
+    summary.textContent=flags.length?'Tap a word to replay it in context. The model can mishear names and accents.':'All verse words matched in order. Listen once more to confirm.';
+    let start=0;
+    $('script').replaceChildren();
+    for(const flag of flags){
+      const mark=document.createElement('mark');
+      mark.textContent=flag.text;
+      mark.title=flag.kind;
+      $('script').append(script.slice(start,flag.offset),mark);
+      start=flag.offset+flag.text.length;
+      const button=document.createElement('button');
+      const different=flag.kind==='Check pronunciation';
+      button.textContent='▶ '+flag.text+' · '+flag.kind+(different?' (heard “'+flag.heard+'”)':'');
+      button.onclick=()=>{player.currentTime=flag.time;player.play().catch(()=>message('Use the audio controls to replay.'))};
+      $('flags').append(button);
+    }
+    $('script').append(script.slice(start));
+  }catch{
+    analyses.delete(take);
+    if(ticket===revision)summary.textContent='Offline word check unavailable. Replay to review. No audio was sent.';
+  }
+}
 function clock(seconds){
   $('timer').textContent=[Math.floor(seconds/60),Math.floor(seconds%60)].map(n=>String(n).padStart(2,'0')).join(':');
 }
@@ -138,6 +176,8 @@ $('record').onclick=async()=>{
     return;
   }
   if(busy)return;
+  revision++;
+  $('script').textContent=current.lines[index];
   player.pause();lock(true);message('Waiting for microphone…');
   let stream;
   const release=()=>stream?.getTracks().forEach(t=>t.stop());

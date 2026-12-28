@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; media-src blob:; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self' 'unsafe-eval'; worker-src blob:; media-src blob:; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Verse Coach · Narration studio</title>
-<link rel="stylesheet" href="style.css"><script defer src="core.js"></script><script defer src="studio.js"></script>
+<link rel="stylesheet" href="style.css"><script defer src="core.js"></script><script defer src="speech.js"></script><script defer src="studio.js"></script>
 </head><body>
 <header><div class="wrap"><strong><svg width="34" height="32" viewBox="0 0 34 32" aria-hidden="true"><path d="M3 13v7m7-13v18M17 2v28M24 8v16m7-11v7" stroke="#eab881" stroke-width="4" stroke-linecap="round"/></svg>Verse Coach</strong>
 <button id="privacy">▣ &nbsp; Local only</button></div></header>
@@ -13,7 +13,7 @@
 <div class="layout">
 <aside><div class="row"><b>Verses</b><span id="count"></span></div><progress id="progress" value="0"></progress>
 <nav aria-label="Verse" id="list"></nav>
-<button id="export" disabled>↓ &nbsp; Export chapter WAV</button></aside>
+<button id="export" disabled>↓ &nbsp; Export chapter WAV</button><p id="engine" role="status">Loading English word check…</p></aside>
 <section>
 <div id="paper">
 <div class="row"><small id="label"></small><button id="edit">Edit text</button></div>
@@ -25,7 +25,7 @@
 <div class="row"><label>Target <input id="target" type="number" min="60" max="220" value="130"> wpm</label><span id="timer">00:00</span></div>
 <button id="record" class="primary">● &nbsp; Record verse</button>
 <div id="review" hidden><audio controls></audio><h3 id="pace"></h3><p id="tip"></p>
-<details><summary>Check words by ear</summary><p>Replay and type what you hear. Comparison uses only what you type.</p><textarea id="heard" maxlength="3000" rows="3" placeholder="Words heard on replay" aria-label="Words heard"></textarea><p id="comparison"></p></details>
+<div id="check" aria-live="polite"><h3>Offline word check</h3><p id="comparison"></p><div id="flags"></div><details><summary>What the model heard</summary><p id="transcript"></p></details></div>
 <div class="row"><button id="discard">Discard take</button><button id="keep" class="primary">Keep &amp; next →</button></div></div>
 </div>
 </section></div>
@@ -38,6 +38,6 @@
 <p id="note"></p><p id="error" role="alert"></p><div class="row"><button type="button" id="cancel">Cancel</button><button class="primary">Save chapter</button></div></form></dialog>
 <dialog id="info"><h2>Private practice</h2><p>Audio and text stay in this browser’s local storage on this device. Anyone with access to this browser profile may see them. Private windows and storage cleanup can erase takes. Each site address has separate storage.</p>
 <p>Coaching appears only after Stop. Estimated words per minute uses the written word count and time between the first and last sound, including pauses. Within 15% of your target counts as on pace. Noise and skipped words can skew results.</p>
-<p>Quiet or distorted sound can prompt a clarity check. The app cannot recognize mumbling or transcribe speech. Use replay and the optional typed comparison to check wording.</p>
+<p>Quiet or distorted sound can prompt a clarity check. Vosk checks English speech on your device after each take. Highlighted words may have been skipped, misread or unclear. Low confidence can also reflect an accent, unusual names or background noise. Replay to confirm. The model can miss errors and cannot diagnose mumbling.</p>
 <button id="close" class="primary">Got it</button></dialog>
 </body></html>

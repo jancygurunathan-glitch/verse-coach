@@ -46,3 +46,9 @@ footer{text-align:center;margin:28px 0}
 #about,#edit{background:none;color:#24685e;border:none;text-decoration:underline;padding:6px}
 #status:not(:empty),#error{color:#95422b;margin:16px 0;text-align:center}
 @media(max-width:760px){.layout{display:flex;flex-direction:column-reverse;align-items:stretch}.heading{margin:22px auto}#controls,#paper{padding:20px}nav{grid-template-columns:repeat(6,1fr)}strong{font-size:22px}select{max-width:55%}.heading>.row{width:100%}button{padding:10px}}
+#engine{margin-top:16px;font-size:13px;text-align:center}
+#check{margin:20px 0;padding:18px;background:#f6f6ef;border-radius:14px}
+#check h3{margin:0 0 5px}
+#flags{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#flags button{color:#814424;border-color:#e8c7a5;font-size:14px;text-align:left;overflow-wrap:anywhere}
+mark{background:#ffdfac;color:inherit;border-radius:4px}

@@ -64,3 +64,31 @@ function wav(parts,rate,gap=.55){
   return data.buffer;
 }
 if(typeof module!=='undefined')module.exports={verses,tokens,missing,assess,wav};
+
+// Align by edit distance, preserving the position of repeated words.
+function align(script,words){
+  const expected=[...script.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)];
+  const a=expected.map(m=>tokens(m[0])[0]), b=words.map(w=>tokens(w.word)[0]);
+  if(a.length*b.length>4000000)throw Error('Verse too long');
+  const cost=Array.from({length:a.length+1},(_,i)=>{
+    const row=new Uint32Array(b.length+1);row[0]=i;return row;
+  });
+  for(let j=1;j<=b.length;j++)cost[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)
+    cost[i][j]=Math.min(cost[i-1][j]+1,cost[i][j-1]+1,cost[i-1][j-1]+Number(a[i-1]!==b[j-1]));
+  let i=a.length,j=b.length;
+  const flags=[];
+  while(i){
+    const match=j>0&&a[i-1]===b[j-1];
+    const paired=match||(j>0&&cost[i][j]===cost[i-1][j-1]+1);
+    if(!paired&&j&&cost[i][j]===cost[i][j-1]+1){j--;continue}
+    const m=expected[--i];
+    const heard=paired?words[--j]:null;
+    if(!match||heard.conf<.78){
+      flags.unshift({text:m[0],offset:m.index,kind:!heard?'Possible skip':match?'Unclear':'Check pronunciation',
+        heard:heard?.word, time:Math.max(0,(heard?.start??words[j-1]?.end??0)-.6)});
+    }
+  }
+  return flags;
+}
+if(typeof module!=='undefined')module.exports.align=align;
