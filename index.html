@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; media-src blob:; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Verse Coach · Narration studio</title>
+<link rel="stylesheet" href="style.css"><script defer src="core.js"></script><script defer src="studio.js"></script>
+</head><body>
+<header><div class="wrap"><strong><svg width="34" height="32" viewBox="0 0 34 32" aria-hidden="true"><path d="M3 13v7m7-13v18M17 2v28M24 8v16m7-11v7" stroke="#eab881" stroke-width="4" stroke-linecap="round"/></svg>Verse Coach</strong>
+<button id="privacy">▣ &nbsp; Local only</button></div></header>
+<main class="wrap">
+<div class="row heading"><div><small>NARRATION STUDIO</small><h1 id="title"></h1></div>
+<div class="row"><select id="chapter" aria-label="Chapter"></select><button id="add">＋ New chapter</button></div></div>
+<div class="layout">
+<aside><div class="row"><b>Verses</b><span id="count"></span></div><progress id="progress" value="0"></progress>
+<nav aria-label="Verse" id="list"></nav>
+<button id="export" disabled>↓ &nbsp; Export chapter WAV</button></aside>
+<section>
+<div id="paper">
+<div class="row"><small id="label"></small><button id="edit">Edit text</button></div>
+<div id="empty"><svg viewBox="0 0 300 105" width="245" aria-hidden="true"><circle cx="162" cy="44" r="34" fill="#edbf83"/><g fill="none" stroke="#35736c" stroke-width="1.5"><path fill="#e4eee6" d="M8 79Q50 71 91 43T164 61Q204 89 294 76"/><path fill="#fffdf8" d="M7 86Q110 96 172 51T240 42L292 76"/><path d="M31 78Q63 72 93 53T150 61M52 79Q83 70 102 59T142 66M110 87Q129 87 182 56T250 57M148 85Q226 37 272 78M180 85Q224 56 253 80M46 95H249"/></g></svg>
+<h2>Bring your own text</h2><p id="instruction"></p><button class="primary" id="paste">Paste chapter text</button></div>
+<p id="script"></p>
+</div>
+<div id="controls" hidden>
+<div class="row"><label>Target <input id="target" type="number" min="60" max="220" value="130"> wpm</label><span id="timer">00:00</span></div>
+<button id="record" class="primary">● &nbsp; Record verse</button>
+<div id="review" hidden><audio controls></audio><h3 id="pace"></h3><p id="tip"></p>
+<details><summary>Check words by ear</summary><p>Replay and type what you hear. Comparison uses only what you type.</p><textarea id="heard" maxlength="3000" rows="3" placeholder="Words heard on replay" aria-label="Words heard"></textarea><p id="comparison"></p></details>
+<div class="row"><button id="discard">Discard take</button><button id="keep" class="primary">Keep &amp; next →</button></div></div>
+</div>
+</section></div>
+<p id="status" role="status"></p>
+<footer>Saved in this browser on this Mac. Export before clearing browser data. <button id="about">How coaching works</button></footer>
+</main>
+<dialog id="editor"><form id="form"><h2>Chapter text</h2>
+<label>Chapter name<input id="name" required maxlength="75"></label>
+<label>One verse per line, starting at 1<textarea id="text" rows="10" required placeholder="Paste text you have permission to use. Verse numbers are optional."></textarea></label>
+<p id="note"></p><p id="error" role="alert"></p><div class="row"><button type="button" id="cancel">Cancel</button><button class="primary">Save chapter</button></div></form></dialog>
+<dialog id="info"><h2>Private practice</h2><p>Audio and text stay in this browser’s local storage on this device. Anyone with access to this browser profile may see them. Private windows and storage cleanup can erase takes. Each site address has separate storage.</p>
+<p>Coaching appears only after Stop. Estimated words per minute uses the written word count and time between the first and last sound, including pauses. Within 15% of your target counts as on pace. Noise and skipped words can skew results.</p>
+<p>Quiet or distorted sound can prompt a clarity check. The app cannot recognize mumbling or transcribe speech. Use replay and the optional typed comparison to check wording.</p>
+<button id="close" class="primary">Got it</button></dialog>
+</body></html>
